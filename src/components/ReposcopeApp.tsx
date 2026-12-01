@@ -240,7 +240,7 @@ export function ReposcopeApp() {
       <div className="top-announcement">
         <span>RepoScope</span>
         <span className="announcement-pill">Open Source · MIT</span>
-        <span>Understand Any Codebase. Explore Every Connection.</span>
+        <span className="top-announcement-extra">Understand Any Codebase. Explore Every Connection.</span>
       </div>
 
       <header className="site-header">
@@ -346,7 +346,7 @@ export function ReposcopeApp() {
             {repo ? (
               <button
                 type="button"
-                className="btn btn-dark btn-sm"
+                className="btn btn-dark btn-sm header-primary-cta"
                 onClick={() => {
                   setRepo(null);
                   setRepoError(null);
@@ -359,7 +359,7 @@ export function ReposcopeApp() {
             ) : (
               <button
                 type="button"
-                className="btn btn-dark btn-sm"
+                className="btn btn-dark btn-sm header-primary-cta"
                 onClick={() => handleExplore(repoInput || 'vitejs/vite')}
               >
                 Start exploring
@@ -408,6 +408,35 @@ export function ReposcopeApp() {
                 </a>
               )
             )}
+            <div style={{ paddingTop: '0.45rem', marginTop: '0.25rem', borderTop: '1px solid var(--color-border-subtle)' }}>
+              {repo ? (
+                <button
+                  type="button"
+                  className="btn btn-dark btn-sm"
+                  style={{ width: '100%' }}
+                  onClick={() => {
+                    setRepo(null);
+                    setRepoError(null);
+                    setMobileMenuOpen(false);
+                  }}
+                >
+                  <RotateCcw size={14} aria-hidden="true" />
+                  New Repo
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-dark btn-sm"
+                  style={{ width: '100%' }}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleExplore(repoInput || 'vitejs/vite');
+                  }}
+                >
+                  Start exploring
+                </button>
+              )}
+            </div>
           </nav>
         )}
       </header>
@@ -604,7 +633,7 @@ export function ReposcopeApp() {
                   </div>
                 </div>
 
-                <search style={{ minWidth: 'min(340px, 100%)' }}>
+                <search className="repo-switch-search">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -770,7 +799,7 @@ export function ReposcopeApp() {
                     onChange={(e) => setRailFilter(e.target.value)}
                   />
                 </div>
-                <div className="tree-scroll" style={{ maxBlockSize: '540px' }}>
+                <div className="tree-scroll rail-tree-scroll">
                   <ul className="tree-list">
                     {railEntries.map((entry) => {
                       const isDir = entry.type === 'tree';

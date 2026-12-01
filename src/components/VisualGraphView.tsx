@@ -200,9 +200,10 @@ export function VisualGraphView({ repo, onOpenFile }: VisualGraphViewProps) {
               aria-label={`Interactive constellation architecture graph for ${repo.meta.fullName}`}
               viewBox="0 0 1040 680"
               style={{
-                width: `${Math.round(1040 * zoom)}px`,
-                height: `${Math.round(680 * zoom)}px`,
-                minWidth: '100%',
+                width: zoom === 1 ? '100%' : `${Math.round(1040 * zoom)}px`,
+                height: zoom === 1 ? 'auto' : `${Math.round(680 * zoom)}px`,
+                minWidth: zoom === 1 ? '100%' : undefined,
+                display: 'block',
               }}
             >
               <defs>
