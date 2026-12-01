@@ -12,6 +12,20 @@ export const metadata: Metadata = {
   title: 'Reposcope — Understand Any Codebase',
   description:
     'An open-source AI-powered platform to explore, visualize, and understand any GitHub repository.',
+  applicationName: 'Reposcope',
+  keywords: ['GitHub', 'Codebase Explorer', 'Architecture Graph', 'AI Developer Tools', 'Next.js'],
+  openGraph: {
+    title: 'Reposcope — Understand Any Codebase',
+    description:
+      'Explore file trees, visualize module dependency graphs, and query any GitHub repository with AI.',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Reposcope — Understand Any Codebase',
+    description:
+      'An open-source AI-powered platform to explore, visualize, and understand any GitHub repository.',
+  },
 };
 
 export default function RootLayout({

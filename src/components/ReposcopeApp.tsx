@@ -1,29 +1,44 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bot,
+  ChevronDown,
+  ChevronRight,
   Code2,
+  Compass,
   ExternalLink,
+  FileCode2,
+  Folder,
   FolderGit2,
+  FolderOpen,
   GitBranch,
   GitFork,
   Layers,
   Loader2,
+  Menu,
   Network,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
+  Search,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
 import { AiAssistantView } from '@/components/AiAssistantView';
 import { CodeExplorerView } from '@/components/CodeExplorerView';
+import { HealthDocsView } from '@/components/HealthDocsView';
 import { HiddenOutputFooter } from '@/components/HiddenOutputFooter';
+import { OnboardingFlowView } from '@/components/OnboardingFlowView';
 import { OverviewView } from '@/components/OverviewView';
-import { SettingsDialog } from '@/components/SettingsDialog';
-import { VisualGraphView } from '@/components/VisualGraphView';
 import { HeroArchitectureSvg, ReposcopeMark } from '@/components/ReposcopeVectorMarks';
+import { SettingsDialog } from '@/components/SettingsDialog';
+import { SmartSearchView } from '@/components/SmartSearchView';
+import { VisualGraphView } from '@/components/VisualGraphView';
 import { fetchGitHubFileContent, loadGitHubRepository, parseRepoInput } from '@/lib/github';
 import type { LoadedRepository, UserSettings, WorkspaceTab } from '@/types/repo';
 
@@ -59,7 +74,7 @@ export function ReposcopeApp() {
   const [loadingRepo, setLoadingRepo] = useState(false);
   const [repoError, setRepoError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('graph');
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
   const [fileCache, setFileCache] = useState<Record<string, string>>({});
   const [loadingFile, setLoadingFile] = useState(false);
@@ -67,6 +82,13 @@ export function ReposcopeApp() {
 
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showAiDock, setShowAiDock] = useState(true);
+  const [railFilter, setRailFilter] = useState('');
+  const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({});
+
+  const heroInputRef = useRef<HTMLInputElement>(null);
+  const switchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -78,6 +100,21 @@ export function ReposcopeApp() {
       // Ignore storage error
     }
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        (repo ? switchInputRef.current : heroInputRef.current)?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [repo]);
 
   const handleSaveSettings = (next: UserSettings) => {
     setSettings(next);
@@ -113,8 +150,9 @@ export function ReposcopeApp() {
           loaded.tree.find((t) => t.type === 'blob')?.path ??
           null;
         setActiveFilePath(firstEntry);
-        setActiveTab('overview');
+        setActiveTab('graph');
         setFileError(null);
+        setCollapsedDirs({});
       } catch (err) {
         setRepoError(
           err instanceof Error
@@ -158,6 +196,31 @@ export function ReposcopeApp() {
     [repo, fileCache, settings.githubToken]
   );
 
+  const railEntries = useMemo(() => {
+    if (!repo) return [];
+    const q = railFilter.trim().toLowerCase();
+    const sorted = [...repo.tree].sort((a, b) => {
+      if (a.parentPath !== b.parentPath) return a.path.localeCompare(b.path);
+      if (a.type !== b.type) return a.type === 'tree' ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    if (q) {
+      return sorted.filter((e) => e.type === 'blob' && e.path.toLowerCase().includes(q)).slice(0, 120);
+    }
+
+    return sorted
+      .filter((entry) => {
+        if (entry.depth === 0) return true;
+        const parts = entry.path.split('/');
+        for (let i = 1; i < parts.length; i++) {
+          if (collapsedDirs[parts.slice(0, i).join('/')]) return false;
+        }
+        return true;
+      })
+      .slice(0, 220);
+  }, [repo, railFilter, collapsedDirs]);
+
   const totalLangBytes = repo
     ? Object.values(repo.languages).reduce((sum, v) => sum + v, 0)
     : 0;
@@ -175,9 +238,9 @@ export function ReposcopeApp() {
       </a>
 
       <div className="top-announcement">
-        <span>Open-Source AI Repository Explorer</span>
-        <span className="announcement-pill">MIT Licensed</span>
-        <span>Built for instant architecture &amp; dependency clarity</span>
+        <span>RepoScope</span>
+        <span className="announcement-pill">Open Source · MIT</span>
+        <span>Understand Any Codebase. Explore Every Connection.</span>
       </div>
 
       <header className="site-header">
@@ -192,7 +255,7 @@ export function ReposcopeApp() {
             }}
           >
             <ReposcopeMark />
-            <span>Reposcope</span>
+            <span>RepoScope</span>
           </a>
 
           <nav className="header-nav" aria-label="Primary">
@@ -204,39 +267,53 @@ export function ReposcopeApp() {
                   onClick={(e) => {
                     if (repo) {
                       e.preventDefault();
-                      setActiveTab('overview');
-                    }
-                  }}
-                >
-                  Architecture
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#features"
-                  className="nav-link"
-                  onClick={(e) => {
-                    if (repo) {
-                      e.preventDefault();
-                      setActiveTab('explorer');
-                    }
-                  }}
-                >
-                  Explorer
-                </a>
-              </li>
-              <li>
-                <a
-                  href="#features"
-                  className="nav-link"
-                  onClick={(e) => {
-                    if (repo) {
-                      e.preventDefault();
                       setActiveTab('graph');
                     }
                   }}
                 >
-                  Visualizer
+                  Architecture Map
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#features"
+                  className="nav-link"
+                  onClick={(e) => {
+                    if (repo) {
+                      e.preventDefault();
+                      setActiveTab('overview');
+                    }
+                  }}
+                >
+                  Overview
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#features"
+                  className="nav-link"
+                  onClick={(e) => {
+                    if (repo) {
+                      e.preventDefault();
+                      setActiveTab('search');
+                    }
+                  }}
+                >
+                  Smart Search
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#features"
+                  className="nav-link"
+                  onClick={(e) => {
+                    if (repo) {
+                      e.preventDefault();
+                      setActiveTab('onboarding');
+                    }
+                  }}
+                >
+                  Onboarding
                 </a>
               </li>
               <li>
@@ -246,11 +323,11 @@ export function ReposcopeApp() {
                   onClick={(e) => {
                     if (repo) {
                       e.preventDefault();
-                      setActiveTab('assistant');
+                      setActiveTab('health');
                     }
                   }}
                 >
-                  AI Assistant
+                  Health &amp; Docs
                 </a>
               </li>
             </ul>
@@ -261,9 +338,10 @@ export function ReposcopeApp() {
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => setSettingsOpen(true)}
+              aria-label="Open repository and AI settings"
             >
               <Settings2 size={15} aria-hidden="true" />
-              Settings
+              <span className="btn-text-hide">Settings</span>
             </button>
             {repo ? (
               <button
@@ -272,10 +350,11 @@ export function ReposcopeApp() {
                 onClick={() => {
                   setRepo(null);
                   setRepoError(null);
+                  setMobileMenuOpen(false);
                 }}
               >
                 <RotateCcw size={14} aria-hidden="true" />
-                New Repo
+                <span>New Repo</span>
               </button>
             ) : (
               <button
@@ -286,8 +365,51 @@ export function ReposcopeApp() {
                 Start exploring
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-outline btn-sm mobile-menu-btn"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              {mobileMenuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <nav id="mobile-nav-drawer" className="mobile-nav-drawer" aria-label="Mobile">
+            {(['graph', 'overview', 'explorer', 'search', 'onboarding', 'health'] as WorkspaceTab[]).map(
+              (tabKey) => (
+                <a
+                  key={tabKey}
+                  href="#features"
+                  className="nav-link"
+                  onClick={(e) => {
+                    setMobileMenuOpen(false);
+                    if (repo) {
+                      e.preventDefault();
+                      setActiveTab(tabKey);
+                    }
+                  }}
+                >
+                  {tabKey === 'graph'
+                    ? 'Architecture Map'
+                    : tabKey === 'overview'
+                    ? 'Overview'
+                    : tabKey === 'explorer'
+                    ? 'Code Explorer'
+                    : tabKey === 'search'
+                    ? 'Smart Search'
+                    : tabKey === 'onboarding'
+                    ? 'Onboarding & Flows'
+                    : 'Health & Docs'}
+                </a>
+              )
+            )}
+          </nav>
+        )}
       </header>
 
       <main id="main-content" style={{ flex: 1 }}>
@@ -296,14 +418,14 @@ export function ReposcopeApp() {
             <section className="hero-section">
               <div className="hero-badge">
                 <span className="hero-badge-dot" aria-hidden="true" />
-                <span>Explore · Visualize · Understand Any GitHub Repository</span>
+                <span>Understand Any Codebase. Explore Every Connection.</span>
               </div>
 
               <h1 className="hero-title">Understand Any Codebase.</h1>
 
               <p className="hero-subtitle">
-                Paste any public GitHub repository to map its module dependency graph, inspect key
-                entry points, and ask architecture questions in seconds.
+                Transform any GitHub repository into an interactive constellation map, searchable
+                code explorer, onboarding path, and AI-guided architecture workspace.
               </p>
 
               <div className="prompt-card">
@@ -319,6 +441,7 @@ export function ReposcopeApp() {
                   <div className="prompt-input-row">
                     <FolderGit2 size={20} color="#FF6E12" aria-hidden="true" />
                     <input
+                      ref={heroInputRef}
                       id="hero-repo-input"
                       type="text"
                       className="prompt-input"
@@ -378,8 +501,8 @@ export function ReposcopeApp() {
                       </button>
                     ))}
                   </div>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--color-ink-faint)' }}>
-                    Zero setup · Bring your own API key optional
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--color-ink-faint)' }}>
+                    Press <kbd className="kbd-hint">/</kbd> to focus · <kbd className="kbd-hint">↵</kbd> to explore
                   </span>
                 </div>
               </div>
@@ -390,24 +513,24 @@ export function ReposcopeApp() {
             <section id="features" className="bento-section" aria-label="Platform capabilities">
               <div className="bento-grid">
                 <article className="bento-card">
-                  <div className="bento-icon" style={{ background: 'var(--color-orange-tint)' }}>
-                    <Code2 size={20} color="#FF6E12" aria-hidden="true" />
+                  <div className="bento-icon" style={{ background: 'var(--color-cobalt-tint)' }}>
+                    <Network size={20} color="#3950E6" aria-hidden="true" />
                   </div>
-                  <h2>Intelligent Code Explorer</h2>
+                  <h2>Constellation Architecture Map</h2>
                   <p>
-                    Search the full recursive repository tree, read syntax-highlighted files, and
-                    generate instant export &amp; dependency breakdowns for any module.
+                    Visualizes every directory cluster, entry point, module import edge, and
+                    circular dependency on an interactive canvas.
                   </p>
                 </article>
 
                 <article className="bento-card">
-                  <div className="bento-icon" style={{ background: 'var(--color-cobalt-tint)' }}>
-                    <Network size={20} color="#3950E6" aria-hidden="true" />
+                  <div className="bento-icon" style={{ background: 'var(--color-orange-tint)' }}>
+                    <Search size={20} color="#FF6E12" aria-hidden="true" />
                   </div>
-                  <h2>Visual Architecture Graph</h2>
+                  <h2>Smart Search &amp; Code Flows</h2>
                   <p>
-                    Automatically extracts relative imports across core files to render an
-                    interactive dependency map with directory filters and node inspection.
+                    Locate functionality by natural-language intent, trace request lifecycles, and
+                    follow guided developer onboarding paths.
                   </p>
                 </article>
 
@@ -415,10 +538,10 @@ export function ReposcopeApp() {
                   <div className="bento-icon" style={{ background: 'var(--color-lime)' }}>
                     <Bot size={20} color="#1E1E24" aria-hidden="true" />
                   </div>
-                  <h2>AI Codebase Reasoning</h2>
+                  <h2>AI Assistant &amp; Auto-Docs</h2>
                   <p>
-                    Ask architectural questions right away using the built-in static engine, or
-                    connect Gemini / OpenAI in Settings for deep multi-file synthesis.
+                    Chat side-by-side with full repository context, audit health signals, and export
+                    auto-generated architecture documentation.
                   </p>
                 </article>
               </div>
@@ -427,8 +550,8 @@ export function ReposcopeApp() {
             <section className="sendoff-band">
               <h2>From raw repository to clear mental model.</h2>
               <p>
-                Built for engineers onboarding onto unfamiliar codebases, reviewing open-source
-                dependencies, and auditing system architecture.
+                Built for open-source contributors, engineering teams onboarding onto unfamiliar
+                codebases, and software architects reviewing dependencies.
               </p>
               <button
                 type="button"
@@ -451,15 +574,16 @@ export function ReposcopeApp() {
                       <GitBranch size={12} aria-hidden="true" />
                       {repo.meta.defaultBranch}
                     </span>
+                    <span className="badge badge-cobalt">{repo.analysis.architecturePattern}</span>
                     {repo.meta.license && <span className="badge">{repo.meta.license}</span>}
                     {repo.meta.isDemoFallback && (
-                      <span className="badge badge-orange">Cached Snapshot Mode</span>
+                      <span className="badge badge-orange">Cached Snapshot</span>
                     )}
                   </div>
-                  <p style={{ color: 'var(--color-ink-muted)', fontSize: '0.9375rem', maxWidth: '72ch' }}>
+                  <p style={{ color: 'var(--color-ink-muted)', fontSize: '0.92rem', maxWidth: '72ch' }}>
                     {repo.meta.description}
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
                     <span className="badge">
                       <Star size={12} color="#FF6E12" aria-hidden="true" />
                       {repo.meta.stars.toLocaleString()} stars
@@ -475,7 +599,7 @@ export function ReposcopeApp() {
                       className="btn btn-ghost btn-sm"
                     >
                       <ExternalLink size={13} aria-hidden="true" />
-                      Open GitHub
+                      GitHub
                     </a>
                   </div>
                 </div>
@@ -492,6 +616,7 @@ export function ReposcopeApp() {
                       Switch GitHub repository
                     </label>
                     <input
+                      ref={switchInputRef}
                       id="switch-repo-input"
                       type="text"
                       className="field-input"
@@ -545,7 +670,18 @@ export function ReposcopeApp() {
               )}
 
               <div className="repo-tabs-row">
-                <div className="tab-list" role="tablist" aria-label="Repository analysis views">
+                <div className="tab-list" role="tablist" aria-label="Repository intelligence views">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="tab-graph"
+                    aria-selected={activeTab === 'graph'}
+                    className="tab-btn"
+                    onClick={() => setActiveTab('graph')}
+                  >
+                    <Network size={15} aria-hidden="true" />
+                    Architecture Map
+                  </button>
                   <button
                     type="button"
                     role="tab"
@@ -571,51 +707,142 @@ export function ReposcopeApp() {
                   <button
                     type="button"
                     role="tab"
-                    id="tab-graph"
-                    aria-selected={activeTab === 'graph'}
+                    id="tab-search"
+                    aria-selected={activeTab === 'search'}
                     className="tab-btn"
-                    onClick={() => setActiveTab('graph')}
+                    onClick={() => setActiveTab('search')}
                   >
-                    <Network size={15} aria-hidden="true" />
-                    Visual Graph
+                    <Search size={15} aria-hidden="true" />
+                    Smart Search
                   </button>
                   <button
                     type="button"
                     role="tab"
-                    id="tab-assistant"
-                    aria-selected={activeTab === 'assistant'}
+                    id="tab-onboarding"
+                    aria-selected={activeTab === 'onboarding'}
                     className="tab-btn"
-                    onClick={() => setActiveTab('assistant')}
+                    onClick={() => setActiveTab('onboarding')}
                   >
-                    <Bot size={15} aria-hidden="true" />
-                    AI Assistant
+                    <Compass size={15} aria-hidden="true" />
+                    Onboarding &amp; Flows
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="tab-health"
+                    aria-selected={activeTab === 'health'}
+                    className="tab-btn"
+                    onClick={() => setActiveTab('health')}
+                  >
+                    <ShieldCheck size={15} aria-hidden="true" />
+                    Health &amp; Docs
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setShowAiDock((s) => !s)}
+                >
+                  {showAiDock ? <PanelRightClose size={14} aria-hidden="true" /> : <PanelRightOpen size={14} aria-hidden="true" />}
+                  {showAiDock ? 'Hide AI Dock' : 'Show AI Dock'}
+                </button>
               </div>
             </section>
 
-            <div role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-              {activeTab === 'overview' && (
-                <OverviewView
-                  repo={repo}
-                  onOpenFile={handleOpenFile}
-                  onOpenTab={(t) => setActiveTab(t)}
-                />
-              )}
-              {activeTab === 'explorer' && (
-                <CodeExplorerView
-                  repo={repo}
-                  activePath={activeFilePath}
-                  activeContent={activeFilePath ? fileCache[activeFilePath] ?? null : null}
-                  loadingFile={loadingFile}
-                  fileError={fileError}
-                  onSelectFile={handleOpenFile}
-                />
-              )}
-              {activeTab === 'graph' && (
-                <VisualGraphView repo={repo} onOpenFile={handleOpenFile} />
-              )}
-              {activeTab === 'assistant' && (
+            <div className={`unified-grid ${showAiDock ? '' : 'no-ai'}`}>
+              {/* Left Persistent File Tree Rail */}
+              <aside className="panel-card" aria-label="Quick repository file tree">
+                <div className="panel-header">
+                  <h2 className="panel-title">Tree ({repo.analysis.totalFiles})</h2>
+                </div>
+                <div style={{ padding: '0.55rem 0.65rem', borderBottom: '1px solid var(--color-border-subtle)' }}>
+                  <label htmlFor="rail-filter-input" className="visually-hidden">
+                    Quick filter repository tree
+                  </label>
+                  <input
+                    id="rail-filter-input"
+                    type="search"
+                    className="field-input"
+                    style={{ width: '100%', minBlockSize: '32px', fontSize: '0.82rem' }}
+                    placeholder="Filter tree..."
+                    value={railFilter}
+                    onChange={(e) => setRailFilter(e.target.value)}
+                  />
+                </div>
+                <div className="tree-scroll" style={{ maxBlockSize: '540px' }}>
+                  <ul className="tree-list">
+                    {railEntries.map((entry) => {
+                      const isDir = entry.type === 'tree';
+                      const isCollapsed = !!collapsedDirs[entry.path];
+                      return (
+                        <li key={entry.path}>
+                          <button
+                            type="button"
+                            className="tree-btn"
+                            style={{ paddingLeft: `${0.4 + entry.depth * 0.75}rem`, fontSize: '0.8rem' }}
+                            aria-expanded={isDir ? !isCollapsed : undefined}
+                            aria-current={activeFilePath === entry.path ? 'true' : undefined}
+                            onClick={() =>
+                              isDir
+                                ? setCollapsedDirs((p) => ({ ...p, [entry.path]: !p[entry.path] }))
+                                : handleOpenFile(entry.path)
+                            }
+                          >
+                            {isDir ? (
+                              <>
+                                {isCollapsed ? <ChevronRight size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+                                {isCollapsed ? (
+                                  <Folder size={13} color="#FF6E12" aria-hidden="true" />
+                                ) : (
+                                  <FolderOpen size={13} color="#FF6E12" aria-hidden="true" />
+                                )}
+                              </>
+                            ) : (
+                              <FileCode2 size={13} color="#5C5955" aria-hidden="true" style={{ marginLeft: '14px' }} />
+                            )}
+                            <span className="truncate">{entry.name}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </aside>
+
+              {/* Center Intelligence Canvas */}
+              <div role="tabpanel" aria-labelledby={`tab-${activeTab}`} style={{ minWidth: 0 }}>
+                {activeTab === 'graph' && (
+                  <VisualGraphView repo={repo} onOpenFile={handleOpenFile} />
+                )}
+                {activeTab === 'overview' && (
+                  <OverviewView
+                    repo={repo}
+                    onOpenFile={handleOpenFile}
+                    onOpenTab={(t) => setActiveTab(t)}
+                  />
+                )}
+                {activeTab === 'explorer' && (
+                  <CodeExplorerView
+                    repo={repo}
+                    activePath={activeFilePath}
+                    activeContent={activeFilePath ? fileCache[activeFilePath] ?? null : null}
+                    loadingFile={loadingFile}
+                    fileError={fileError}
+                    onSelectFile={handleOpenFile}
+                  />
+                )}
+                {activeTab === 'search' && (
+                  <SmartSearchView repo={repo} onOpenFile={handleOpenFile} />
+                )}
+                {activeTab === 'onboarding' && (
+                  <OnboardingFlowView repo={repo} onOpenFile={handleOpenFile} />
+                )}
+                {activeTab === 'health' && <HealthDocsView repo={repo} />}
+              </div>
+
+              {/* Right Persistent AI Assistant Dock */}
+              {showAiDock && (
                 <AiAssistantView
                   repo={repo}
                   activeFilePath={activeFilePath}

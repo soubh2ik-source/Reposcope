@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   FileText,
   Sparkles,
   Terminal,
@@ -33,6 +34,28 @@ export function HiddenOutputFooter({
   const [expanded, setExpanded] = useState(false);
   const [mode, setMode] = useState<OutputMode>('summary');
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expanded]);
+
+  const handleDownloadReport = () => {
+    const ext = mode === 'json' ? 'json' : 'md';
+    const content = mode === 'json' ? jsonString : markdownReport;
+    const slug = repo ? repo.meta.name : 'reposcope-preview';
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}-architecture.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const structuredPayload = useMemo(() => {
     if (!repo) {
@@ -213,6 +236,10 @@ export function HiddenOutputFooter({
                     Generate Live Output
                   </button>
                 )}
+                <button type="button" className="btn btn-outline btn-sm" onClick={handleDownloadReport}>
+                  <Download size={13} aria-hidden="true" />
+                  Export
+                </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={handleCopy}>
                   {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                   {copied ? 'Copied' : mode === 'json' ? 'Copy JSON' : 'Copy Report'}
@@ -221,37 +248,67 @@ export function HiddenOutputFooter({
             </div>
 
             {mode === 'summary' && (
-              <div className="footer-output-grid">
-                <div className="footer-output-box">
-                  <div className="stat-label">Synthesized Brief</div>
-                  <p style={{ marginTop: '0.45rem', fontSize: '0.92rem', lineHeight: 1.6, color: 'var(--color-ink)' }}>
-                    {repo
-                      ? repo.analysis.summary
-                      : `Reposcope is primed to index "${repoInput || 'vitejs/vite'}". Click Generate Live Output or submit the hero bar to extract its live architecture, entry points, and module dependencies.`}
-                  </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="footer-kpi-strip">
+                  <div className="footer-kpi">
+                    <span className="stat-label">Files</span>
+                    <strong className="mono">{repo ? repo.analysis.totalFiles.toLocaleString() : '—'}</strong>
+                  </div>
+                  <div className="footer-kpi">
+                    <span className="stat-label">Directories</span>
+                    <strong className="mono">{repo ? repo.analysis.totalDirs.toLocaleString() : '—'}</strong>
+                  </div>
+                  <div className="footer-kpi">
+                    <span className="stat-label">Est. LOC</span>
+                    <strong className="mono">{repo ? repo.analysis.estimatedLoc.toLocaleString() : '—'}</strong>
+                  </div>
+                  <div className="footer-kpi">
+                    <span className="stat-label">Graph Edges</span>
+                    <strong className="mono">{repo ? repo.graphEdges.length : '—'}</strong>
+                  </div>
                 </div>
-                <div className="footer-output-box">
-                  <div className="stat-label">Key Parameters</div>
-                  <dl className="footer-dl">
-                    <div>
-                      <dt>Target</dt>
-                      <dd className="mono">{repo ? repo.meta.fullName : repoInput || 'vitejs/vite'}</dd>
-                    </div>
-                    <div>
-                      <dt>Focused File</dt>
-                      <dd className="mono">{activeFilePath ?? 'None selected'}</dd>
-                    </div>
-                    <div>
-                      <dt>AI Engine</dt>
-                      <dd>{settings.aiProvider === 'local' ? 'Built-in Static Engine' : settings.aiProvider}</dd>
-                    </div>
-                    <div>
-                      <dt>Stack</dt>
-                      <dd>
-                        {repo?.analysis.frameworks.slice(0, 4).join(', ') || 'Auto-detected on load'}
-                      </dd>
-                    </div>
-                  </dl>
+
+                <div className="footer-output-grid">
+                  <div className="footer-output-box">
+                    <div className="stat-label">Synthesized Executive Output</div>
+                    <p style={{ marginTop: '0.45rem', fontSize: '0.92rem', lineHeight: 1.6, color: 'var(--color-ink)' }}>
+                      {repo
+                        ? repo.analysis.summary
+                        : `Reposcope is primed to index "${repoInput || 'vitejs/vite'}". Click Generate Live Output or submit the hero bar to extract its live architecture, entry points, and module dependencies.`}
+                    </p>
+                    {repo && repo.analysis.frameworks.length > 0 && (
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                        {repo.analysis.frameworks.slice(0, 6).map((fw) => (
+                          <span key={fw} className="badge badge-cobalt">
+                            {fw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="footer-output-box">
+                    <div className="stat-label">Telemetry &amp; Context</div>
+                    <dl className="footer-dl">
+                      <div>
+                        <dt>Target</dt>
+                        <dd className="mono">{repo ? repo.meta.fullName : repoInput || 'vitejs/vite'}</dd>
+                      </div>
+                      <div>
+                        <dt>Focused File</dt>
+                        <dd className="mono">{activeFilePath ?? 'None selected'}</dd>
+                      </div>
+                      <div>
+                        <dt>Pattern</dt>
+                        <dd>{repo?.analysis.architecturePattern ?? 'Auto-detected on load'}</dd>
+                      </div>
+                      <div>
+                        <dt>Entry Points</dt>
+                        <dd className="mono">
+                          {repo?.analysis.entryPoints.slice(0, 2).join(', ') || 'Pending scan'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
               </div>
             )}

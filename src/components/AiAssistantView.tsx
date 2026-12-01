@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, FileCode2, Send, Settings2, Sparkles } from 'lucide-react';
+import { Bot, FileCode2, Send, Settings2 } from 'lucide-react';
 import { answerQuestionLocally } from '@/lib/analyzer';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import type { ChatMessage, LoadedRepository, UserSettings } from '@/types/repo';
@@ -16,10 +16,10 @@ interface AiAssistantViewProps {
 }
 
 const SUGGESTED_PROMPTS = [
-  'How is this repository architected?',
-  'What are the main entry points and startup flow?',
-  'Explain the tech stack and key dependencies.',
-  'Which modules are most connected in the dependency graph?',
+  'What is the main purpose and architecture?',
+  'Where are the entry points?',
+  'Explain the dependencies and tech stack.',
+  'Which modules have the most connections?',
 ];
 
 export function AiAssistantView({
@@ -35,7 +35,7 @@ export function AiAssistantView({
       id: 'welcome',
       role: 'assistant',
       timestamp: 'Now',
-      content: `Ready to explore **${repo.meta.fullName}**. Ask about module architecture, entry points, dependencies, or the currently selected file${activeFilePath ? ` (\`${activeFilePath}\`)` : ''}.`,
+      content: `Ready to analyze **${repo.meta.fullName}**. Ask about module architecture, entry points, dependencies, or the focused file${activeFilePath ? ` (\`${activeFilePath}\`)` : ''}.`,
       referencedFiles: repo.analysis.entryPoints.slice(0, 3),
     },
   ]);
@@ -133,159 +133,120 @@ export function AiAssistantView({
   };
 
   return (
-    <div className="chat-shell">
-      <aside className="panel-card" aria-label="AI context and quick prompts">
-        <div className="panel-header">
-          <h2 className="panel-title">
-            <Sparkles size={16} color="#FF6E12" aria-hidden="true" />
-            Context &amp; Prompts
-          </h2>
-        </div>
-        <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div
-            style={{
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--color-canvas-warm)',
-              border: '1px solid var(--color-border-subtle)',
-              fontSize: '0.84rem',
-            }}
-          >
-            <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>
-              Engine:{' '}
-              {settings.aiProvider === 'local' || !settings.aiApiKey
-                ? 'Built-in Codebase Engine'
-                : `${settings.aiProvider.toUpperCase()} (${settings.aiModel})`}
-            </div>
-            <p style={{ color: 'var(--color-ink-muted)', fontSize: '0.8rem', marginBottom: '0.6rem' }}>
-              Works offline out of the box. Connect Gemini or OpenAI for deep multi-file synthesis.
-            </p>
-            <button type="button" className="btn btn-outline btn-sm" onClick={onOpenSettings}>
-              <Settings2 size={13} aria-hidden="true" />
-              Configure AI Key
-            </button>
-          </div>
-
-          {activeFilePath && (
-            <div style={{ fontSize: '0.82rem' }}>
-              <div style={{ fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '0.35rem' }}>
-                Focused File
-              </div>
-              <button
-                type="button"
-                className="sample-pill mono"
-                style={{ width: '100%', justifyContent: 'flex-start' }}
-                onClick={() => handleAsk(`Explain the current file ${activeFilePath}`)}
-              >
-                <FileCode2 size={13} color="#FF6E12" aria-hidden="true" />
-                <span className="truncate">{activeFilePath}</span>
-              </button>
-            </div>
-          )}
-
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '0.82rem', color: 'var(--color-ink-muted)', marginBottom: '0.5rem' }}>
-              Suggested Questions
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {SUGGESTED_PROMPTS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className="sample-pill"
-                  style={{ textAlign: 'left', justifyContent: 'flex-start', height: 'auto', paddingBlock: '0.45rem' }}
-                  onClick={() => handleAsk(p)}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      <section className="panel-card" aria-labelledby="ai-chat-heading">
-        <div className="panel-header">
-          <h2 id="ai-chat-heading" className="panel-title">
-            <Bot size={16} color="#3950E6" aria-hidden="true" />
-            Ask Reposcope AI
-          </h2>
-          <span className="badge badge-lime">{repo.meta.fullName}</span>
-        </div>
-
-        <div className="chat-messages" aria-live="polite">
-          {messages.map((msg) => (
-            <article
-              key={msg.id}
-              className={`msg-bubble ${msg.role === 'user' ? 'msg-user' : 'msg-assistant'}`}
-            >
-              {msg.role === 'user' ? (
-                <div>{msg.content}</div>
-              ) : (
-                <div>
-                  <MarkdownRenderer content={msg.content} />
-                  {msg.referencedFiles && msg.referencedFiles.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        flexWrap: 'wrap',
-                        paddingInline: '1.5rem',
-                        paddingBottom: '0.9rem',
-                      }}
-                    >
-                      {msg.referencedFiles.map((filePath) => (
-                        <button
-                          key={filePath}
-                          type="button"
-                          className="sample-pill mono"
-                          onClick={() => onOpenFile(filePath)}
-                        >
-                          <FileCode2 size={12} color="#FF6E12" aria-hidden="true" />
-                          {filePath}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleAsk(input);
-          }}
-          style={{
-            padding: '0.9rem 1.1rem',
-            borderTop: '1px solid var(--color-border-subtle)',
-            display: 'flex',
-            gap: '0.65rem',
-            background: 'var(--color-canvas-warm)',
-          }}
+    <aside className="panel-card ai-dock-card" aria-labelledby="ai-chat-heading">
+      <div className="panel-header">
+        <h2 id="ai-chat-heading" className="panel-title">
+          <Bot size={16} color="#3950E6" aria-hidden="true" />
+          RepoScope AI
+        </h2>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={onOpenSettings}
+          aria-label="Configure AI model or API key"
         >
-          <label htmlFor="ai-question-input" className="visually-hidden">
-            Ask a question about this repository
-          </label>
-          <input
-            id="ai-question-input"
-            type="text"
-            className="field-input"
-            style={{ flex: 1 }}
-            placeholder={`Ask anything about ${repo.meta.name}...`}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={sending}
-          />
-          <button type="submit" className="btn btn-dark" disabled={sending || !input.trim()}>
-            <Send size={15} aria-hidden="true" />
-            {sending ? 'Analyzing...' : 'Ask'}
+          <Settings2 size={13} aria-hidden="true" />
+          {settings.aiProvider === 'local' ? 'Engine' : settings.aiProvider}
+        </button>
+      </div>
+
+      <div
+        style={{
+          padding: '0.6rem 0.85rem',
+          borderBottom: '1px solid var(--color-border-subtle)',
+          background: 'var(--color-canvas-warm)',
+          display: 'flex',
+          gap: '0.35rem',
+          flexWrap: 'wrap',
+        }}
+      >
+        {SUGGESTED_PROMPTS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            className="sample-pill"
+            style={{ fontSize: '0.74rem', padding: '0.2rem 0.52rem', minBlockSize: '26px' }}
+            onClick={() => handleAsk(p)}
+          >
+            {p}
           </button>
-        </form>
-      </section>
-    </div>
+        ))}
+      </div>
+
+      <div className="chat-messages ai-dock-messages" aria-live="polite">
+        {messages.map((msg) => (
+          <article
+            key={msg.id}
+            className={`msg-bubble ${msg.role === 'user' ? 'msg-user' : 'msg-assistant'}`}
+            style={{ maxWidth: '94%' }}
+          >
+            {msg.role === 'user' ? (
+              <div style={{ fontSize: '0.88rem' }}>{msg.content}</div>
+            ) : (
+              <div>
+                <MarkdownRenderer content={msg.content} />
+                {msg.referencedFiles && msg.referencedFiles.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      flexWrap: 'wrap',
+                      paddingInline: '1.25rem',
+                      paddingBottom: '0.75rem',
+                    }}
+                  >
+                    {msg.referencedFiles.map((filePath) => (
+                      <button
+                        key={filePath}
+                        type="button"
+                        className="sample-pill mono"
+                        style={{ fontSize: '0.75rem' }}
+                        onClick={() => onOpenFile(filePath)}
+                      >
+                        <FileCode2 size={12} color="#FF6E12" aria-hidden="true" />
+                        {filePath}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleAsk(input);
+        }}
+        style={{
+          padding: '0.75rem 0.85rem',
+          borderTop: '1px solid var(--color-border-subtle)',
+          display: 'flex',
+          gap: '0.45rem',
+          background: 'var(--color-canvas-warm)',
+        }}
+      >
+        <label htmlFor="ai-question-input" className="visually-hidden">
+          Ask RepoScope about this repository
+        </label>
+        <input
+          id="ai-question-input"
+          type="text"
+          className="field-input"
+          style={{ flex: 1, minWidth: 0, fontSize: '0.86rem' }}
+          placeholder={`Ask about ${repo.meta.name}...`}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          disabled={sending}
+        />
+        <button type="submit" className="btn btn-dark btn-sm" disabled={sending || !input.trim()}>
+          <Send size={14} aria-hidden="true" />
+          <span className="visually-hidden">Send question</span>
+        </button>
+      </form>
+    </aside>
   );
 }

@@ -75,7 +75,7 @@ const VITE_DEMO: DemoSnapshot = {
     CSS: 24000,
     HTML: 12000,
   },
-  readme: `# Vite ⚡
+  readme: `# Vite
 
 > Next Generation Frontend Tooling
 

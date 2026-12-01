@@ -12,12 +12,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
-import type { LoadedRepository } from '@/types/repo';
+import type { LoadedRepository, WorkspaceTab } from '@/types/repo';
 
 interface OverviewViewProps {
   repo: LoadedRepository;
   onOpenFile: (path: string) => void;
-  onOpenTab: (tab: 'explorer' | 'graph' | 'assistant') => void;
+  onOpenTab: (tab: WorkspaceTab) => void;
 }
 
 export function OverviewView({ repo, onOpenFile, onOpenTab }: OverviewViewProps) {
@@ -52,18 +52,54 @@ export function OverviewView({ repo, onOpenFile, onOpenTab }: OverviewViewProps)
             <div className="panel-header">
               <h2 id="arch-brief-heading" className="panel-title">
                 <Sparkles size={16} color="#FF6E12" aria-hidden="true" />
-                Architecture Brief
+                Architecture Brief &amp; Insights
               </h2>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => onOpenTab('graph')}
-              >
-                Inspect Graph
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <span className="badge badge-lime">{analysis.architecturePattern}</span>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => onOpenTab('graph')}
+                >
+                  Inspect Graph
+                </button>
+              </div>
             </div>
             <div style={{ padding: '1.25rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <p style={{ color: 'var(--color-ink)', lineHeight: 1.65 }}>{analysis.summary}</p>
+
+              <ul
+                style={{
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: '0.85rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--color-canvas-warm)',
+                  border: '1px solid var(--color-border-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                  fontSize: '0.875rem',
+                  color: 'var(--color-ink-muted)',
+                }}
+              >
+                {analysis.highlights.map((item) => (
+                  <li key={item} style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+                    <span
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        background: '#FF6E12',
+                        flexShrink: 0,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
               {analysis.frameworks.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.8125rem', color: 'var(--color-ink-muted)', fontWeight: 600 }}>
@@ -83,31 +119,63 @@ export function OverviewView({ repo, onOpenFile, onOpenTab }: OverviewViewProps)
             <div className="panel-header">
               <h2 id="folder-map-heading" className="panel-title">
                 <FolderTree size={16} color="#3950E6" aria-hidden="true" />
-                Directory Responsibilities
+                Repository Structure &amp; Directory Map
               </h2>
+              <span className="badge">{analysis.totalFiles} files total</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="data-table">
                 <caption className="visually-hidden">
-                  Top-level repository directories and inferred architectural responsibilities
+                  Top-level repository directories, file distribution, and architectural responsibilities
                 </caption>
                 <thead>
                   <tr>
                     <th scope="col">Directory</th>
+                    <th scope="col">Share</th>
                     <th scope="col">Files</th>
                     <th scope="col">Architectural Role</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {analysis.folderRoles.map((row) => (
-                    <tr key={row.folder}>
-                      <td className="mono" style={{ fontWeight: 600 }}>
-                        {row.folder === '(root)' ? '/' : `${row.folder}/`}
-                      </td>
-                      <td>{row.fileCount}</td>
-                      <td style={{ color: 'var(--color-ink-muted)' }}>{row.role}</td>
-                    </tr>
-                  ))}
+                  {analysis.folderRoles.map((row) => {
+                    const pct = Math.max(
+                      2,
+                      Math.round((row.fileCount / Math.max(1, analysis.totalFiles)) * 100)
+                    );
+                    return (
+                      <tr key={row.folder}>
+                        <td className="mono" style={{ fontWeight: 600 }}>
+                          {row.folder === '(root)' ? '/' : `${row.folder}/`}
+                        </td>
+                        <td style={{ minWidth: '110px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <div
+                              style={{
+                                flex: 1,
+                                height: '6px',
+                                borderRadius: '999px',
+                                background: 'var(--color-surface-high)',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${pct}%`,
+                                  height: '100%',
+                                  background: row.folder === '(root)' ? '#312F2F' : '#FF6E12',
+                                }}
+                              />
+                            </div>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--color-ink-faint)' }}>
+                              {pct}%
+                            </span>
+                          </div>
+                        </td>
+                        <td>{row.fileCount}</td>
+                        <td style={{ color: 'var(--color-ink-muted)' }}>{row.role}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -160,6 +228,29 @@ export function OverviewView({ repo, onOpenFile, onOpenTab }: OverviewViewProps)
               )}
             </div>
           </section>
+
+          {analysis.configFiles.length > 0 && (
+            <section className="panel-card" aria-labelledby="config-files-heading">
+              <div className="panel-header">
+                <h2 id="config-files-heading" className="panel-title">
+                  <Layers size={16} color="#3950E6" aria-hidden="true" />
+                  Manifests &amp; Config ({analysis.configFiles.length})
+                </h2>
+              </div>
+              <div style={{ padding: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {analysis.configFiles.map((cfg) => (
+                  <button
+                    key={cfg}
+                    type="button"
+                    className="sample-pill mono"
+                    onClick={() => onOpenFile(cfg)}
+                  >
+                    {cfg}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="panel-card" aria-labelledby="deps-heading">
             <div className="panel-header">

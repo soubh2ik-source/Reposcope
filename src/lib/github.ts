@@ -34,6 +34,41 @@ async function fetchJson<T>(url: string, token?: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function fetchRepoEndpoint<T>(
+  params: {
+    owner: string;
+    name: string;
+    kind: 'repo' | 'tree' | 'languages' | 'commits' | 'readme' | 'file';
+    branch?: string;
+    path?: string;
+  },
+  directUrl: string,
+  token?: string
+): Promise<T> {
+  if (typeof window !== 'undefined') {
+    const qs = new URLSearchParams({
+      owner: params.owner,
+      name: params.name,
+      kind: params.kind,
+    });
+    if (params.branch) qs.set('branch', params.branch);
+    if (params.path) qs.set('path', params.path);
+
+    const headers: Record<string, string> = {};
+    if (token?.trim()) headers['x-github-token'] = token.trim();
+
+    const proxyRes = await fetch(`/api/github?${qs.toString()}`, { headers });
+    if (proxyRes.ok) {
+      return (await proxyRes.json()) as T;
+    }
+    if (proxyRes.status !== 404 && proxyRes.status !== 502) {
+      const errText = await proxyRes.text().catch(() => proxyRes.statusText);
+      throw new Error(`GitHub API ${proxyRes.status}: ${errText.slice(0, 140)}`);
+    }
+  }
+  return fetchJson<T>(directUrl, token);
+}
+
 export async function fetchGitHubFileContent(
   owner: string,
   name: string,
@@ -52,7 +87,8 @@ export async function fetchGitHubFileContent(
       .split('/')
       .map((seg) => encodeURIComponent(seg))
       .join('/');
-    const data = await fetchJson<{ content?: string; encoding?: string; download_url?: string }>(
+    const data = await fetchRepoEndpoint<{ content?: string; encoding?: string; download_url?: string }>(
+      { owner, name, kind: 'file', branch, path },
       `https://api.github.com/repos/${owner}/${name}/contents/${encoded}?ref=${encodeURIComponent(branch)}`,
       token
     );
@@ -119,7 +155,8 @@ export async function loadGitHubRepository(
   token?: string
 ): Promise<LoadedRepository> {
   try {
-    const repoData = await fetchJson<GitHubRepoApiResponse>(
+    const repoData = await fetchRepoEndpoint<GitHubRepoApiResponse>(
+      { owner, name, kind: 'repo' },
       `https://api.github.com/repos/${owner}/${name}`,
       token
     );
@@ -142,21 +179,25 @@ export async function loadGitHubRepository(
     };
 
     const [treeData, languages, commitsData, readmeText] = await Promise.all([
-      fetchJson<GitHubTreeApiResponse>(
+      fetchRepoEndpoint<GitHubTreeApiResponse>(
+        { owner: meta.owner, name: meta.name, kind: 'tree', branch: meta.defaultBranch },
         `https://api.github.com/repos/${meta.owner}/${meta.name}/git/trees/${encodeURIComponent(
           meta.defaultBranch
         )}?recursive=1`,
         token
       ),
-      fetchJson<Record<string, number>>(
+      fetchRepoEndpoint<Record<string, number>>(
+        { owner: meta.owner, name: meta.name, kind: 'languages' },
         `https://api.github.com/repos/${meta.owner}/${meta.name}/languages`,
         token
       ).catch(() => ({})),
-      fetchJson<GitHubCommitApiResponse[]>(
+      fetchRepoEndpoint<GitHubCommitApiResponse[]>(
+        { owner: meta.owner, name: meta.name, kind: 'commits' },
         `https://api.github.com/repos/${meta.owner}/${meta.name}/commits?per_page=8`,
         token
       ).catch(() => []),
-      fetchJson<{ content?: string; encoding?: string }>(
+      fetchRepoEndpoint<{ content?: string; encoding?: string }>(
+        { owner: meta.owner, name: meta.name, kind: 'readme' },
         `https://api.github.com/repos/${meta.owner}/${meta.name}/readme`,
         token
       )
@@ -196,20 +237,30 @@ export async function loadGitHubRepository(
       htmlUrl: c.html_url,
     }));
 
-    // Prefetch manifest & up to 10 key source files so static graph + AI context are populated immediately
-    const candidateFiles = tree
-      .filter((t) => t.type === 'blob' && (t.size ?? 0) < 95000)
-      .filter(
-        (t) =>
-          t.path === 'package.json' ||
-          t.path === 'pyproject.toml' ||
-          t.path === 'Cargo.toml' ||
-          t.path === 'go.mod' ||
-          /(^|\/)(index|main|app|server|page|layout|next|config|router)\.(ts|tsx|js|jsx|py|go|rs)$/i.test(
-            t.path
-          )
+    // Prefetch manifests, configs, entry points, and core source files for ANY repository
+    const readableBlobs = tree.filter((t) => t.type === 'blob' && (t.size ?? 0) < 95000);
+    const priorityConfigs = readableBlobs.filter((t) =>
+      /^(package\.json|pyproject\.toml|requirements\.txt|Cargo\.toml|go\.mod|tsconfig\.json|Dockerfile|docker-compose\.ya?ml|next\.config\.\w+|vite\.config\.\w+)$/i.test(
+        t.path
       )
-      .slice(0, 12);
+    );
+    const entryFiles = readableBlobs.filter((t) =>
+      /(^|\/)(index|main|app|server|page|layout|next|config|router|cli|mod|lib|manage)\.(ts|tsx|js|jsx|py|go|rs)$/i.test(
+        t.path
+      )
+    );
+    const fallbackCodeFiles = readableBlobs.filter((t) =>
+      ['ts', 'tsx', 'js', 'jsx', 'py', 'go', 'rs'].includes(t.extension)
+    );
+
+    const seen = new Set<string>();
+    const candidateFiles: TreeEntry[] = [];
+    for (const item of [...priorityConfigs, ...entryFiles, ...fallbackCodeFiles]) {
+      if (seen.has(item.path)) continue;
+      seen.add(item.path);
+      candidateFiles.push(item);
+      if (candidateFiles.length >= 14) break;
+    }
 
     const prefetchedEntries = await Promise.all(
       candidateFiles.map(async (entry) => {
@@ -237,7 +288,8 @@ export async function loadGitHubRepository(
       tree,
       languages,
       prefetchedFiles,
-      meta.description
+      meta.description,
+      meta.name
     );
 
     return {
@@ -260,7 +312,8 @@ export async function loadGitHubRepository(
         tree,
         demo.languages,
         demo.files,
-        demo.meta.description
+        demo.meta.description,
+        demo.meta.name
       );
       return {
         meta: demo.meta,

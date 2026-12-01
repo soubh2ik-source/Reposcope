@@ -39,30 +39,67 @@ export interface GraphNode {
   id: string;
   label: string;
   path: string;
-  kind: 'entry' | 'module' | 'config' | 'component' | 'service' | 'directory';
+  kind: 'root' | 'directory' | 'entry' | 'module' | 'config' | 'component' | 'service' | 'doc';
   directory: string;
   size: number;
   imports: string[];
   importedBy: string[];
   x: number;
   y: number;
+  radius: number;
 }
 
 export interface GraphEdge {
   source: string;
   target: string;
+  edgeType: 'hierarchy' | 'import' | 'cycle';
+}
+
+export interface OnboardingStep {
+  step: number;
+  path: string;
+  title: string;
+  reason: string;
+}
+
+export interface HealthSignal {
+  label: string;
+  status: 'optimal' | 'attention' | 'warning';
+  detail: string;
+}
+
+export interface SearchResultItem {
+  path: string;
+  score: number;
+  reason: string;
+  matchedTerms: string[];
+  extension: string;
+}
+
+export interface CodeFlowStep {
+  stage: string;
+  file: string;
+  summary: string;
 }
 
 export interface ArchitectureAnalysis {
   summary: string;
+  architecturePattern: string;
+  highlights: string[];
   frameworks: string[];
   packageManager: string;
   entryPoints: string[];
+  configFiles: string[];
   folderRoles: { folder: string; role: string; fileCount: number }[];
   dependencies: { name: string; version: string; kind: 'prod' | 'dev' }[];
   totalFiles: number;
   totalDirs: number;
+  testFileCount: number;
   estimatedLoc: number;
+  circularDependencies: string[][];
+  onboardingPath: OnboardingStep[];
+  healthSignals: HealthSignal[];
+  generatedDocs: string;
 }
 
 export interface LoadedRepository {
@@ -77,7 +114,13 @@ export interface LoadedRepository {
   prefetchedFiles: Record<string, string>;
 }
 
-export type WorkspaceTab = 'overview' | 'explorer' | 'graph' | 'assistant';
+export type WorkspaceTab =
+  | 'graph'
+  | 'overview'
+  | 'explorer'
+  | 'search'
+  | 'onboarding'
+  | 'health';
 
 export interface UserSettings {
   githubToken: string;
