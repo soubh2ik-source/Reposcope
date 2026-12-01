@@ -51,15 +51,17 @@ export function HeroArchitectureSvg() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
           fontSize: '0.78rem',
           color: 'var(--color-ink-muted)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#FF6E12', display: 'inline-block' }} />
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#D9D5CE', display: 'inline-block' }} />
-          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#D9D5CE', display: 'inline-block' }} />
-          <span className="mono" style={{ marginLeft: '0.5rem', fontWeight: 600, color: 'var(--color-ink)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#FF6E12', display: 'inline-block', flexShrink: 0 }} />
+          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#D9D5CE', display: 'inline-block', flexShrink: 0 }} />
+          <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#D9D5CE', display: 'inline-block', flexShrink: 0 }} />
+          <span className="mono truncate" style={{ marginLeft: '0.35rem', fontWeight: 600, color: 'var(--color-ink)' }}>
             reposcope://architecture-pipeline
           </span>
         </div>

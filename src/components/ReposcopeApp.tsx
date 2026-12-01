@@ -232,7 +232,7 @@ export function ReposcopeApp() {
     : [];
 
   return (
-    <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+    <div className="app-shell">
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to content
       </a>
@@ -441,7 +441,7 @@ export function ReposcopeApp() {
         )}
       </header>
 
-      <main id="main-content" style={{ flex: 1 }}>
+      <main id="main-content" style={{ flex: 1, minWidth: 0, width: '100%' }}>
         {!repo ? (
           <>
             <section className="hero-section">

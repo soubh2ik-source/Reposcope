@@ -37,6 +37,7 @@
   canvas {
     display: block;
     max-width: 100%;
+    flex-shrink: 0;
   }
 
   input,
@@ -117,6 +118,15 @@
 }
 
 @layer components {
+  .app-shell {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
   .skip-link {
     position: fixed;
     inset-block-start: 0.75rem;
@@ -203,10 +213,11 @@
   .header-nav {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.25rem;
+    min-width: 0;
   }
 
-  .mobile-menu-btn {
+  .btn.mobile-menu-btn {
     display: none;
   }
 
@@ -220,47 +231,22 @@
     padding: 0;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-  }
-
-  @media (max-width: 1040px) {
-    .header-nav {
-      display: none;
-    }
-
-    .mobile-menu-btn {
-      display: inline-flex;
-    }
-
-    .mobile-nav-drawer {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      padding: 0.75rem clamp(0.75rem, 3vw, 2.5rem) 1rem;
-      border-top: 1px solid var(--color-border-subtle);
-      background: var(--color-canvas-warm);
-      box-shadow: 0 12px 28px -8px rgb(30 30 36 / 0.12);
-    }
-  }
-
-  @media (max-width: 440px) {
-    .header-primary-cta {
-      display: none;
-    }
+    gap: 0.15rem;
   }
 
   .nav-link {
     font-family: var(--font-display);
     font-weight: 500;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     color: var(--color-ink);
     text-decoration: none;
-    padding: 0.45rem 0.8rem;
+    padding: 0.42rem 0.68rem;
     border-radius: var(--radius-md);
     transition: background-color 140ms ease, color 140ms ease;
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    white-space: nowrap;
   }
 
   .nav-link:hover {
@@ -275,7 +261,8 @@
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
   }
 
   /* Buttons (Base44 sharp 8px dark CTA + crisp secondary buttons) */
@@ -340,27 +327,64 @@
     color: var(--color-ink);
   }
 
+  @media (max-width: 1080px) {
+    .header-nav {
+      display: none;
+    }
+
+    .btn.mobile-menu-btn {
+      display: inline-flex;
+    }
+
+    .mobile-nav-drawer {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.75rem clamp(0.75rem, 3vw, 2.5rem) 1rem;
+      border-top: 1px solid var(--color-border-subtle);
+      background: var(--color-canvas-warm);
+      box-shadow: 0 12px 28px -8px rgb(30 30 36 / 0.12);
+    }
+  }
+
+  @media (max-width: 540px) {
+    .btn.header-primary-cta {
+      display: none;
+    }
+  }
+
   /* Hero Section */
   .hero-section {
     max-width: 1200px;
+    width: 100%;
     margin-inline: auto;
-    padding-block: clamp(3rem, 7vw, 5.5rem) clamp(2.5rem, 5vw, 4rem);
+    padding-block: clamp(2.25rem, 6vw, 5.25rem) clamp(2rem, 5vw, 4rem);
     padding-inline: clamp(1rem, 3vw, 2rem);
     text-align: center;
+    overflow-x: clip;
   }
 
   .hero-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.32rem 0.8rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.35rem 0.85rem;
     border-radius: var(--radius-pill);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    font-size: 0.8125rem;
+    font-size: clamp(0.74rem, 2.5vw, 0.8125rem);
     font-weight: 500;
     color: var(--color-ink-muted);
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.35rem;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .hero-badge span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .hero-badge-dot {
@@ -372,13 +396,14 @@
 
   .hero-title {
     font-family: var(--font-display);
-    font-size: clamp(2.25rem, 7.6vw, 5.5rem);
+    font-size: clamp(2.15rem, 7.6vw, 5.5rem);
     line-height: 0.98;
     letter-spacing: -0.045em;
     font-weight: 600;
     color: var(--color-ink);
-    max-width: 15ch;
+    max-width: 100%;
     margin-inline: auto;
+    overflow-wrap: break-word;
   }
 
   .hero-subtitle {
@@ -1124,8 +1149,9 @@
   .hidden-footer-right {
     display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.5rem;
     flex-wrap: wrap;
+    min-width: 0;
   }
 
   .hidden-footer-title {
@@ -1156,7 +1182,8 @@
   }
 
   @media (max-width: 640px) {
-    .hidden-footer-right .mono {
+    .hidden-footer-right .mono,
+    .hidden-footer-pill {
       display: none;
     }
     .footer-dl {
