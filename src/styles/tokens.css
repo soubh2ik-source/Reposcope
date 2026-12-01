@@ -1,0 +1,89 @@
+/* Base44-inspired Design Tokens & Typography */
+
+@font-face {
+  font-family: 'Dazzed';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://media.base44.com/files/public/marketing-site-assets/fonts/dazzed/dazzed-regular.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Dazzed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('https://media.base44.com/files/public/marketing-site-assets/fonts/dazzed/dazzed-medium.woff2')
+    format('woff2');
+}
+
+@font-face {
+  font-family: 'Dazzed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('https://media.base44.com/files/public/marketing-site-assets/fonts/dazzed/dazzed-semibold.woff2')
+    format('woff2');
+}
+
+:root {
+  /* Typography */
+  --font-display: 'Dazzed', 'Geist', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Base44 Surface & Canvas Palette */
+  --color-canvas: #f9f8f6;
+  --color-canvas-warm: #faf9f7;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1ede7;
+  --color-surface-high: #eeeceb;
+
+  /* Ink & Borders */
+  --color-ink: #1e1e24;
+  --color-ink-strong: #0f0f0f;
+  --color-ink-muted: #5c5955;
+  --color-ink-faint: #847f79;
+  --color-border: #d9d5ce;
+  --color-border-subtle: #e8e4dd;
+
+  /* Brand & Accent Colors */
+  --color-orange: #ff6e12;
+  --color-orange-soft: #ff773c;
+  --color-orange-tint: #fff1e8;
+  --color-cta-dark: #312f2f;
+  --color-cta-dark-hover: #1b1c1e;
+  --color-cobalt: #3950e6;
+  --color-cobalt-tint: #eef1fd;
+  --color-lime: #ebffb1;
+
+  /* Semantic Status */
+  --color-success: #15803d;
+  --color-success-tint: #ecfdf3;
+  --color-warning: #b45309;
+  --color-warning-tint: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-tint: #fef2f2;
+
+  /* Code Syntax Palette (Warm Light Editorial + High Contrast) */
+  --code-bg: #fcfbf9;
+  --code-gutter: #f4f1ec;
+  --code-keyword: #3950e6;
+  --code-string: #15803d;
+  --code-comment: #847f79;
+  --code-number: #d95309;
+  --code-type: #7c3aed;
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(30 30 36 / 0.04), 0 8px 24px rgb(30 30 36 / 0.04);
+  --shadow-prompt: 0 2px 6px rgb(30 30 36 / 0.04), 0 16px 40px -8px rgb(30 30 36 / 0.08);
+  --shadow-dialog: 0 24px 64px -12px rgb(30 30 36 / 0.24);
+}
